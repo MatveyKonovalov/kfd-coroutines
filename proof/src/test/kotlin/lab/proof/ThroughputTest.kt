@@ -8,6 +8,19 @@ import kotlin.concurrent.thread
 import kotlin.system.measureTimeMillis
 
 
+private fun makePairFromSnapshot(indexer: Indexer): Pair<Long, Map<String, Int>> {
+    val snapshot = indexer.snapshot()
+    return toCommonStats(snapshot.totalLines, snapshot.filesByExtension)
+}
+
+private fun makePairFromSnapshot(indexer: lab.given.Indexer): Pair<Long, Map<String, Int>> {
+    val snapshot = indexer.snapshot()
+    return toCommonStats(snapshot.totalLines, snapshot.filesByExtension)
+}
+
+private fun toCommonStats(totalLines: Long, filesByExtension: Map<String, Int>) = totalLines to filesByExtension
+
+
 class ThroughputTest {
     private val data = makeInput()
 
@@ -17,10 +30,12 @@ class ThroughputTest {
         val indexerThreads = Indexer()
 
         val referenceResult = getReferenceStats(data, indexerReference::record, indexerReference::snapshot)
-        val threadResult = getThreadsStats(data, indexerThreads::record, indexerThreads::snapshot)
+        val threadResult = getThreadsStats(data, indexerThreads::record) {
+            makePairFromSnapshot(indexerThreads)
+        }
 
-        assertEquals(referenceResult.totalLines, threadResult.totalLines)
-        assertEquals(referenceResult.filesByExtension, threadResult.filesByExtension)
+        assertEquals(referenceResult.totalLines, threadResult.first)
+        assertEquals(referenceResult.filesByExtension, threadResult.second)
     }
 
     fun makeReport() {
@@ -36,31 +51,36 @@ class ThroughputTest {
 
         // Прогрев старого индексатора
         repeat(warmRepeat) {
-            val indexer = lab.given.Indexer()
-            getThreadsStats(data, indexer::record) { mapperStats(indexer.snapshot()) }
+            val g = lab.given.Indexer()
+            getThreadsStats(data, g::record) {
+                makePairFromSnapshot(g)
+            }
+
+            val f = Indexer()
+            getThreadsStats(data, f::record) {
+                makePairFromSnapshot(f)
+            }
         }
 
-        // Прогрев исправленного
-        repeat(warmRepeat) {
-            val indexer = Indexer()
-            getThreadsStats(data, indexer::record, indexer::snapshot)
-        }
 
         val durationsFixed = mutableListOf<Long>()
         val durationsGiven = mutableListOf<Long>()
 
         repeat(mainRepeat) { // Замер времени у старого индексатора
-            val indexer = lab.given.Indexer()
+            val g = lab.given.Indexer()
             durationsGiven.add(measureTimeMillis {
-                getThreadsStats(data, indexer::record) { mapperStats(indexer.snapshot()) }
+                getThreadsStats(data, g::record) {
+                    makePairFromSnapshot(g)
+                }
             })
-        }
 
-        repeat(mainRepeat) { // Замер времени у нового индексатора
-            val indexer = Indexer()
+            val f = Indexer()
             durationsFixed.add(measureTimeMillis {
-                getThreadsStats(data, indexer::record, indexer::snapshot)
+                getThreadsStats(data, f::record) {
+                    makePairFromSnapshot(f)
+                }
             })
+
         }
 
         val medianGiven = calculateMedian(durationsGiven.sorted())
@@ -109,8 +129,8 @@ class ThroughputTest {
     private inline fun getThreadsStats(
         data: List<List<Pair<String, Int>>>,
         crossinline record: (String, Int) -> Unit,
-        snapshot: () -> Stats
-    ): Stats {
+        snapshot: () -> Pair<Long, Map<String, Int>>
+    ): Pair<Long, Map<String, Int>> {
         val threadList = mutableListOf<Thread>()
 
         repeat(THREADS) { threadInd ->
@@ -124,7 +144,6 @@ class ThroughputTest {
         return snapshot()
     }
 
-    private fun mapperStats(stat: lab.given.Stats): Stats = Stats(stat.totalLines, stat.filesByExtension)
 
     private fun calculateMedian(mas: List<Long>): Long {
         val mid = mas.size / 2

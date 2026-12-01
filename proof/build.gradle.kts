@@ -27,3 +27,11 @@ tasks.register<Test>("raceProof") {
     testLogging { showStandardStreams = true }
     outputs.upToDateWhen { false }
 }
+
+tasks.register<JavaExec>("benchmark") {
+    group = "verification"
+    description = "Measure throughput of given/ and fixed/ indexers"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("lab.proof.ThroughputTestKt")
+    jvmArgs("-XX:+EnableDynamicAgentLoading")
+}
