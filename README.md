@@ -307,7 +307,7 @@ Detailed trace:
 - `filesByExtension` стал `ConcurrentHashMap`, обновление выполняется через атомарный `merge` по конкретному ключу;
 - `snapshot()` читает `LongAdder.sum()` и копию карты. Результат корректен, когда все вызовы `record` завершились (после `join`): `join` устанавливает happens-before, поэтому все записи видны читающему потоку.
 
-Ссылка на изменённые строки: https://github.com/MatveyKonovalov/coroutines/blob/main/fixed/src/main/kotlin/lab/fixed/Indexer.kt
+Ссылка на изменённые строки: https://github.com/MatveyKonovalov/kfd-coroutines/blob/main/fixed/src/main/kotlin/lab/fixed/Indexer.kt
 
 Гарантия: каждый вызов `record` вносит свой вклад ровно один раз, а итог после завершения всех потоков совпадает с последовательным подсчётом. Внешний интерфейс (`record`, `snapshot`, `Stats`) не изменён, параллельная обработка сохранена.
 
@@ -322,8 +322,7 @@ RACE-PROOF: 0/100 runs failed on fixed/
 ```
 
 - Успешные запуски workflow (после пуша решения):
-    - `ci` — https://github.com/MatveyKonovalov/coroutines/actions (основной workflow на push/PR)
-    - `race-proof` — https://github.com/MatveyKonovalov/coroutines/actions/workflows/race-proof.yml (workflow_dispatch)
+    - `ci` — https://github.com/MatveyKonovalov/kfd-coroutines/actions (основной workflow на push/PR)
 - Последовательные примеры (`StarterTest`) и проверка исправленной версии на данных с несколькими расширениями и 100/101 потоками (`FixedIndexerTest`) проходят в `build`.
 
 ### 4. Замеры времени и масштабирования
