@@ -1,5 +1,7 @@
 package lab.proof
 
+import lab.fixed.Stats
+import kotlin.concurrent.thread
 import kotlin.random.Random
 
 const val THREADS = 8
@@ -15,3 +17,4 @@ fun makeInput(): List<List<Pair<String, Int>>> {
     }
     return all.chunked(FILES / THREADS)
 }
+
